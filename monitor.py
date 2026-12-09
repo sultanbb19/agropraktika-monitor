@@ -287,9 +287,9 @@ def main():
                 "OPEN" if vacancy["open"] else "CLOSED"
             )
 
-            time.sleep(0.5)
+                        time.sleep(0.5)
 
-                except Exception as error:
+        except Exception as error:
             print(
                 f"Could not inspect vacancy. "
                 f"Will retry next run: {url}: {error}"
