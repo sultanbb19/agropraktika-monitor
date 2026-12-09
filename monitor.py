@@ -49,11 +49,48 @@ def get_vacancy_links(page):
     for a in page.find_all("a", href=True):
         href = a["href"]
 
-        if (
-            "/vacancies/" in href
-            and re.search(r":\d+", href)
-        ):
-            links.add(urljoin(BASE_URL, href))
+        if not re.search(r"/vacancies/.+:\d+", href):
+            continue
+
+        node = a
+
+        for _ in range(10):
+            if node is None:
+                break
+
+            card_text = node.get_text(" ", strip=True)
+
+            countries = [
+                name for name in ALLOWED_COUNTRIES
+                if re.search(
+                    r"\(\s*" + re.escape(name) + r"\s*\)",
+                    card_text,
+                    re.IGNORECASE
+                )
+            ]
+
+            card_links = set()
+
+            candidates = []
+            if node.name == "a":
+                candidates.append(node)
+
+            candidates.extend(node.find_all("a", href=True))
+
+            for item in candidates:
+                item_href = item.get("href", "")
+
+                if re.search(r"/vacancies/.+:\d+", item_href):
+                    card_links.add(urljoin(BASE_URL, item_href))
+
+            if len(set(countries)) == 1 and len(card_links) == 1:
+                links.update(card_links)
+                break
+
+            if len(card_links) > 1:
+                break
+
+            node = node.parent
 
     return links
 
@@ -252,11 +289,13 @@ def main():
 
             time.sleep(0.5)
 
-        except Exception as error:
-            raise RuntimeError(
-                f"Could not inspect {url}: {error}"
+                except Exception as error:
+            print(
+                f"Could not inspect vacancy. "
+                f"Will retry next run: {url}: {error}"
             )
-
+            continue
+        
     for vacancy in notifications:
         send_telegram(vacancy)
         print("Notification sent:", vacancy["title"])
