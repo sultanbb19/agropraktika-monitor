@@ -259,7 +259,6 @@ def main():
     print("Starting Agropraktika monitor")
 
     old_state, sha = load_state()
-
     links = get_all_vacancies()
 
     print(f"Found {len(links)} vacancy links")
@@ -267,7 +266,7 @@ def main():
     new_state = old_state.copy()
     notifications = []
 
-        for url in links:
+    for url in links:
         try:
             vacancy = inspect_vacancy(url)
 
@@ -290,12 +289,9 @@ def main():
             time.sleep(0.5)
 
         except Exception as error:
-            print(
-                f"Could not inspect vacancy. "
-                f"Will retry next run: {url}: {error}"
-            )
+            print(f"Error: {url}: {error}")
             continue
-        
+
     for vacancy in notifications:
         send_telegram(vacancy)
         print("Notification sent:", vacancy["title"])
