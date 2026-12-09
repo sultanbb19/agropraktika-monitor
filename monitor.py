@@ -97,13 +97,6 @@ def inspect_vacancy(url):
 
     text = page.get_text("\n", strip=True)
 
-    title_tag = page.find("h1")
-
-    if not title_tag:
-        raise ValueError("Vacancy title not found")
-
-    title = title_tag.get_text(" ", strip=True)
-
     country = None
 
     location_pattern = re.compile(
@@ -124,8 +117,15 @@ def inspect_vacancy(url):
             break
 
     if not country:
-        print("Allowed country not found. Skipping:", url)
+        print("Country not in allowed list. Skipping:", url)
         return None
+
+    title_tag = page.find(["h1", "h2", "h3"])
+
+    if not title_tag:
+        raise ValueError("Vacancy title not found")
+
+    title = title_tag.get_text(" ", strip=True)
 
     is_open = CLOSED_TEXT not in text
 
