@@ -267,7 +267,7 @@ def main():
     new_state = old_state.copy()
     notifications = []
 
-    for url in links:
+        for url in links:
         try:
             vacancy = inspect_vacancy(url)
 
@@ -287,7 +287,7 @@ def main():
                 "OPEN" if vacancy["open"] else "CLOSED"
             )
 
-                        time.sleep(0.5)
+            time.sleep(0.5)
 
         except Exception as error:
             print(
