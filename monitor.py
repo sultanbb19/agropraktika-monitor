@@ -6,7 +6,7 @@ import base64
 import requests
 
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin
+from urllib.parse import urljoin, unquote
 
 BASE_URL = "https://agropraktika.eu/vacancies"
 CLOSED_TEXT = "Регистрация временно приостановлена"
@@ -43,18 +43,37 @@ def get_page(url):
     return BeautifulSoup(response.text, "html.parser")
 
 
-def get_vacancy_links(page):
+def is_vacancy_href(href):
+    decoded = unquote(href)
+    path = decoded.split("?", 1)[0].rstrip("/")
+
+    return bool(
+        re.search(r"/vacancies/[^/]+:\d+$", path, re.IGNORECASE)
+    )
+
+
+def get_catalogue_vacancy_links(page):
     links = set()
 
     for a in page.find_all("a", href=True):
         href = a["href"]
 
-        if not re.search(r"/vacancies/.+:\d+", href):
+        if is_vacancy_href(href):
+            links.add(urljoin(BASE_URL, href))
+
+    return links
+
+
+def get_vacancy_links(page):
+    links = set()
+
+    for a in page.find_all("a", href=True):
+        if not is_vacancy_href(a["href"]):
             continue
 
         node = a
 
-        for _ in range(10):
+        for _ in range(15):
             if node is None:
                 break
 
@@ -69,21 +88,20 @@ def get_vacancy_links(page):
                 )
             ]
 
-            card_links = set()
-
             candidates = []
+
             if node.name == "a":
                 candidates.append(node)
 
             candidates.extend(node.find_all("a", href=True))
 
-            for item in candidates:
-                item_href = item.get("href", "")
+            card_links = {
+                urljoin(BASE_URL, item["href"])
+                for item in candidates
+                if is_vacancy_href(item["href"])
+            }
 
-                if re.search(r"/vacancies/.+:\d+", item_href):
-                    card_links.add(urljoin(BASE_URL, item_href))
-
-            if len(set(countries)) == 1 and len(card_links) == 1:
+            if len(countries) == 1 and len(card_links) == 1:
                 links.update(card_links)
                 break
 
@@ -97,6 +115,7 @@ def get_vacancy_links(page):
 
 def get_all_vacancies():
     all_links = set()
+    seen_catalogue_links = set()
 
     for page_number in range(1, MAX_PAGES + 1):
 
@@ -109,20 +128,31 @@ def get_all_vacancies():
 
         try:
             page = get_page(url)
+
         except requests.exceptions.HTTPError as error:
             if page_number > 1 and error.response.status_code == 404:
                 print("Page does not exist. Stopping.")
                 break
             raise
 
-        links = get_vacancy_links(page)
-        new_links = links - all_links
+        catalogue_links = get_catalogue_vacancy_links(page)
 
-        if not links or not new_links:
+        new_catalogue_links = catalogue_links - seen_catalogue_links
+
+        if not new_catalogue_links:
             print("No more vacancies. Stopping.")
             break
 
-        all_links.update(links)
+        seen_catalogue_links.update(catalogue_links)
+
+        target_links = get_vacancy_links(page)
+
+        all_links.update(target_links)
+
+        print(
+            f"Catalogue vacancies: {len(catalogue_links)}; "
+            f"target-country vacancies: {len(target_links)}"
+        )
 
         time.sleep(0.5)
 
