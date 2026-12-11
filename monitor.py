@@ -262,12 +262,29 @@ def save_state(state, sha):
     response.raise_for_status()
 
 
-def send_telegram(vacancy):
+def send_telegram(vacancy, event):
+    if event == "new":
+        event_text = "🆕 <b>Появилась новая вакансия!</b>"
+        status_text = (
+            "🟢 Регистрация уже доступна!"
+            if vacancy["open"]
+            else "🔴 Регистрация пока закрыта."
+        )
+
+    elif event == "opened":
+        event_text = "🟢 <b>Регистрация открылась!</b>"
+        status_text = ""
+
+    else:
+        event_text = "🔴 <b>Регистрация закрылась!</b>"
+        status_text = ""
+
     message = (
         "🔔 <b>AGROPRAKTIKA</b>\n\n"
-        "🟢 <b>Регистрация доступна!</b>\n\n"
+        f"{event_text}\n\n"
         f"🌍 Страна: {vacancy['country']}\n"
         f"💼 Вакансия: {vacancy['title']}\n\n"
+        f"{status_text}\n\n"
         f"🔗 <a href=\"{vacancy['url']}\">Открыть вакансию</a>"
     )
 
@@ -283,6 +300,67 @@ def send_telegram(vacancy):
     )
 
     response.raise_for_status()
+
+
+def main():
+    print("Starting Agropraktika monitor")
+
+    old_state, sha = load_state()
+    links = get_all_vacancies()
+
+    print(f"Found {len(links)} vacancy links")
+
+    new_state = old_state.copy()
+    notifications = []
+
+    for url in links:
+        try:
+            vacancy = inspect_vacancy(url)
+
+            if vacancy is None:
+                continue
+
+            was_open = old_state.get(url)
+            is_open = vacancy["open"]
+
+            new_state[url] = is_open
+
+            if url not in old_state:
+                notifications.append((vacancy, "new"))
+
+            elif was_open is False and is_open is True:
+                notifications.append((vacancy, "opened"))
+
+            elif was_open is True and is_open is False:
+                notifications.append((vacancy, "closed"))
+
+            print(
+                vacancy["country"],
+                vacancy["title"],
+                "OPEN" if is_open else "CLOSED"
+            )
+
+            time.sleep(0.5)
+
+        except Exception as error:
+            print(f"Error: {url}: {error}")
+            continue
+
+    for vacancy, event in notifications:
+        send_telegram(vacancy, event)
+        print("Notification sent:", event, vacancy["title"])
+
+    if new_state != old_state:
+        save_state(new_state, sha)
+        print("State saved.")
+    else:
+        print("No state changes.")
+
+    print("Monitoring completed successfully")
+
+
+if __name__ == "__main__":
+    main()
 
 
 def main():
